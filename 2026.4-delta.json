@@ -1,0 +1,40 @@
+{
+  "version": "2026.4-v4",
+  "commands": [
+    {
+      "id": "trunk-01",
+      "verified_trains": {
+        "cisco_ios_xe": "26.2.x",
+        "arista_eos": "4.32+",
+        "juniper_junos": "26.2"
+      },
+      "caveat": "Omitting 'add' on IOS-XE/EOS overwrites allowed VLANs. Confirm EOS 4.30/4.31 End-of-Support status before cutovers."
+    },
+    {
+      "id": "sys-ver-01",
+      "category": "system",
+      "safety": "read-only",
+      "aliases": [
+        "version",
+        "firmware",
+        "software train",
+        "uptime"
+      ],
+      "plain": "Shows running OS train, uptime, and image build.",
+      "verify": "Read-only.",
+      "cisco_ios_xe": {
+        "mode": "exec",
+        "command": "show version"
+      },
+      "arista_eos": {
+        "mode": "exec",
+        "command": "show version"
+      },
+      "juniper_junos": {
+        "mode": "operational",
+        "command": "show version"
+      },
+      "caveat": "Verify train lifecycle status (e.g., IOS XE 26.2.x EMR, Arista EOS 4.30/4.31 EOS, Junos 26.2 / 24.4R2-S5+) prior to migrations."
+    }
+  ]
+}

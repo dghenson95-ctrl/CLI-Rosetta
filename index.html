@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLI Rosetta v2</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #111827; --card: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e;
+      --warn-bg: #451a03; --warn-border: #d97706; --warn-text: #fde68a;
+      --safe-bg: #052e16; --safe-border: #16a34a; --safe-text: #86efac;
+      --risk-bg: #450a0a; --risk-border: #dc2626; --risk-text: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    header { position: sticky; top: 0; z-index: 10; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 10px 12px; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    .bar { display: grid; grid-template-columns: 140px 1fr auto auto; gap: 7px; }
+    @media (max-width: 680px) { .bar { grid-template-columns: 1fr 1fr; } #search { grid-column: 1 / -1; } }
+    input, select, button { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.88rem; }
+    button { cursor: pointer; }
+    button.active { background: var(--accent); color: #082f49; border-color: var(--accent); font-weight: 700; }
+    .subbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
+    .cats { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip { padding: 4px 9px; border-radius: 999px; font-size: 0.74rem; background: var(--panel); color: var(--muted); }
+    .packbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 7px; font-size: 0.75rem; color: var(--muted); }
+    .pack-actions { display: flex; gap: 5px; align-items: center; }
+    .mini-btn { padding: 3px 8px; font-size: 0.72rem; border-radius: 6px; background: var(--panel); color: var(--text); }
+    .vars { display: none; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .vars.open { display: grid; }
+    .vars label { display: flex; flex-direction: column; font-size: 0.68rem; color: var(--muted); gap: 2px; }
+    .vars input { padding: 5px 7px; font-size: 0.79rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .legend {
+      margin: 12px 0;
+      padding: 10px 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+    .legend-title { font-weight: 700; color: var(--accent); margin-bottom: 4px; font-size: 0.82rem; }
+    .legend-items { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+    .legend-items code {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      color: var(--text);
+      font-size: 0.77rem;
+    }
+    main { padding: 12px; }
+    .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 0.79rem; margin-bottom: 10px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .intent { font-weight: 600; font-size: 0.95rem; }
+    .badges { display: flex; gap: 6px; align-items: center; }
+    .badge { font-size: 0.68rem; padding: 2px 7px; border-radius: 999px; border: 1px solid; font-weight: 700; }
+    .b-read { background: var(--safe-bg); border-color: var(--safe-border); color: var(--safe-text); }
+    .b-cfg { background: #172554; border-color: #3b82f6; color: #93c5fd; }
+    .b-risk { background: var(--risk-bg); border-color: var(--risk-border); color: var(--risk-text); }
+    .detail-btn { padding: 3px 8px; font-size: 0.72rem; background: var(--panel); }
+    .plain { color: #cbd5e1; font-size: 0.83rem; margin: 6px 0 9px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; }
+    .box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 9px; display: flex; flex-direction: column; gap: 6px; }
+    .box-top { display: flex; justify-content: space-between; align-items: center; }
+    .vendor { font-size: 0.76rem; font-weight: 700; color: var(--accent); }
+    .mode { font-size: 0.68rem; color: var(--muted); display: none; }
+    .card.expanded .mode { display: inline; }
+    pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.79rem; flex: 1; }
+    .copy { align-self: flex-end; padding: 4px 9px; font-size: 0.73rem; background: #0f172a; }
+    .copy.ok { border-color: var(--ok); color: var(--ok); }
+    .caveat { margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); font-size: 0.8rem; }
+    .extra { display: none; margin-top: 6px; color: var(--muted); font-size: 0.77rem; }
+    .card.expanded .extra { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="bar">
+        <select id="sourceVendor" aria-label="Source vendor">
+          <option value="any">Any Source</option>
+          <option value="cisco_ios_xe" selected>IOS-XE Source</option>
+          <option value="arista_eos">EOS Source</option>
+          <option value="juniper_junos">Junos Source</option>
+        </select>
+        <input id="search" type="search" placeholder="Search syntax or symptom (e.g. show ip route vrf, Gi1/0/12, mac)..." autocomplete="off" />
+        <button id="safeBtn" class="chip" type="button">Safe Only</button>
+        <button id="varsBtn" class="chip" type="button">Tokens</button>
+      </div>
+      <div class="subbar">
+        <div id="categories" class="cats"></div>
+        <button id="resetBtn" class="chip" type="button">Reset</button>
+      </div>
+      <div class="packbar">
+        <span id="packStatus">Pack: bundled v2 (syntax-only)</span>
+        <div class="pack-actions">
+          <button id="syncBtn" class="mini-btn" type="button">Sync</button>
+          <button id="revertBtn" class="mini-btn" type="button">Revert</button>
+        </div>
+      </div>
+      <div id="varsPanel" class="vars">
+        <label>&lt;INTF&gt;<input id="v_INTF" value="&lt;intf&gt;" /></label>
+        <label>&lt;VLAN&gt;<input id="v_VLAN" value="&lt;vlan&gt;" /></label>
+        <label>&lt;VLANS&gt;<input id="v_VLANS" value="&lt;vlans&gt;" /></label>
+        <label>&lt;NAME&gt;<input id="v_NAME" value="&lt;name&gt;" /></label>
+        <label>&lt;PO_ID&gt;<input id="v_PO_ID" value="&lt;po_id&gt;" /></label>
+        <label>&lt;VRF&gt;<input id="v_VRF" value="&lt;vrf&gt;" /></label>
+        <label>&lt;IP&gt;<input id="v_IP" value="&lt;ip address&gt;" /></label>
+        <label>&lt;PREFIX&gt;<input id="v_PREFIX" value="&lt;prefix&gt;" /></label>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <section class="legend" aria-label="Placeholder Legend">
+        <div class="legend-title">Syntax Placeholder Legend — Replace Before Applying</div>
+        <div class="legend-items">
+          <span><code>&lt;ip address&gt;</code> Enter your target host, peer, or next-hop IPv4 address.</span>
+          <span><code>&lt;prefix&gt;</code> Enter your target CIDR subnet/prefix (e.g., subnet/mask).</span>
+          <span><code>&lt;intf&gt;</code> Enter your interface name.</span>
+          <span><code>&lt;vrf&gt;</code> Enter your VRF or routing-instance name.</span>
+          <span><code>&lt;vlan&gt;</code> / <code>&lt;vlans&gt;</code> Enter your VLAN ID(s).</span>
+        </div>
+      </section>
+      <div class="meta">
+        <span id="count"></span>
+        <span id="extracted"></span>
+      </div>
+      <div id="results"></div>
+    </div>
+  </main>
+
+  <script>
+    const MANIFEST_URL = "./manifest.json";
+    const CACHE_KEY = "cli_rosetta_v2_pack";
+
+    const DATASET = {
+      packVersion: "bundled v2",
+      commands: [
+        { id: "vlan-01", category: "vlans", safety: "config", aliases: ["create vlan", "new vlan", "vlan name"], plain: "Creates a VLAN and assigns a label.", verify: "Confirm VLAN ID in show vlan / show vlans.", cisco_ios_xe: { mode: "config-vlan", command: "vlan <VLAN>\n name <NAME>" }, arista_eos: { mode: "config-vlan", command: "vlan <VLAN>\n name <NAME>" }, juniper_junos: { mode: "config-set", command: "set vlans <NAME> vlan-id <VLAN>" }, caveat: "Junos keys VLANs by name; keep naming consistent across switches." },
+        { id: "vlan-02", category: "vlans", safety: "config", aliases: ["access port", "put port in vlan"], plain: "Assigns an end-device port to a single VLAN.", verify: "Check port status and VLAN membership.", cisco_ios_xe: { mode: "config-if", command: "switchport mode access\nswitchport access vlan <VLAN>" }, arista_eos: { mode: "config-if", command: "switchport mode access\nswitchport access vlan <VLAN>" }, juniper_junos: { mode: "config-set", command: "set interfaces <INTF>.0 family ethernet-switching interface-mode access\nset interfaces <INTF>.0 family ethernet-switching vlan members <NAME>" }, caveat: "Verify ELS vs. legacy EX syntax under unit 0." },
+        { id: "vlan-03", category: "vlans", safety: "read-only", aliases: ["list vlans", "vlan table"], plain: "Shows VLANs and port memberships.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show vlan brief" }, arista_eos: { mode: "exec", command: "show vlan" }, juniper_junos: { mode: "operational", command: "show vlans" }, caveat: "Junos maps VLANs to logical interfaces (.0)." },
+        { id: "trunk-01", category: "trunks", safety: "risk", aliases: ["allowed vlan", "trunk port"], plain: "Configures a tagged trunk and allowed VLANs.", verify: "Confirm management/voice VLANs remain allowed.", cisco_ios_xe: { mode: "config-if", command: "switchport trunk encapsulation dot1q\nswitchport mode trunk\nswitchport trunk allowed vlan <VLANS>" }, arista_eos: { mode: "config-if", command: "switchport mode trunk\nswitchport trunk allowed vlan <VLANS>" }, juniper_junos: { mode: "config-set", command: "set interfaces <INTF>.0 family ethernet-switching interface-mode trunk\nset interfaces <INTF>.0 family ethernet-switching vlan members [<VLANS>]" }, caveat: "Omitting 'add' on IOS-XE/EOS overwrites existing allowed VLANs." },
+        { id: "trunk-02", category: "trunks", safety: "risk", aliases: ["native vlan"], plain: "Sets the untagged native VLAN on a trunk.", verify: "Match native VLAN ID on both ends.", cisco_ios_xe: { mode: "config-if", command: "switchport trunk native vlan <VLAN>" }, arista_eos: { mode: "config-if", command: "switchport trunk native vlan <VLAN>" }, juniper_junos: { mode: "config-set", command: "set interfaces <INTF> native-vlan-id <VLAN>" }, caveat: "Verify tagging/untagging parity with the neighbor." },
+        { id: "trunk-03", category: "trunks", safety: "read-only", aliases: ["trunk status"], plain: "Shows active trunks and allowed VLANs.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show interfaces trunk" }, arista_eos: { mode: "exec", command: "show interfaces trunk" }, juniper_junos: { mode: "operational", command: "show interfaces terse" }, caveat: "Junos has no single 1:1 trunk table; pair with VLAN details." },
+        { id: "lacp-01", category: "lacp", safety: "config", aliases: ["port-channel", "lag", "etherchannel"], plain: "Adds a link to an active LACP bundle.", verify: "Confirm peer LACP mode.", cisco_ios_xe: { mode: "config-if", command: "channel-group <PO_ID> mode active" }, arista_eos: { mode: "config-if", command: "channel-group <PO_ID> mode active" }, juniper_junos: { mode: "config-set", command: "set interfaces <INTF> ether-options 802.3ad ae<PO_ID>\nset interfaces ae<PO_ID> aggregated-ether-options lacp active" }, caveat: "Provision ae device count in Junos chassis config before commit." },
+        { id: "lacp-02", category: "lacp", safety: "read-only", aliases: ["lacp status", "lag neighbor"], plain: "Checks LACP partner negotiation.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show lacp neighbor" }, arista_eos: { mode: "exec", command: "show lacp neighbor" }, juniper_junos: { mode: "operational", command: "show lacp interfaces" }, caveat: "Check mux state on every member port." },
+        { id: "lacp-03", category: "lacp", safety: "read-only", aliases: ["bundle summary"], plain: "Summarizes Port-Channel / LAG members.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show etherchannel summary" }, arista_eos: { mode: "exec", command: "show port-channel summary" }, juniper_junos: { mode: "operational", command: "show interfaces ae<PO_ID> extensive" }, caveat: "Verify hashing parity across StackWise, MLAG, or Virtual Chassis." },
+        { id: "stp-01", category: "stp", safety: "config", aliases: ["portfast", "edge port"], plain: "Enables edge-port fast transition on access links.", verify: "Never enable on switch uplinks.", cisco_ios_xe: { mode: "config-if", command: "spanning-tree portfast" }, arista_eos: { mode: "config-if", command: "spanning-tree portfast" }, juniper_junos: { mode: "config-set", command: "set protocols rstp interface <INTF>.0 edge" }, caveat: "Junos configures edge ports under RSTP/MSTP protocols." },
+        { id: "stp-02", category: "stp", safety: "config", aliases: ["bpdu guard", "errdisable"], plain: "Shuts down an edge port if BPDUs arrive.", verify: "Confirm err-disable recovery timers.", cisco_ios_xe: { mode: "config-if", command: "spanning-tree bpduguard enable" }, arista_eos: { mode: "config-if", command: "spanning-tree bpduguard enable" }, juniper_junos: { mode: "config-set", command: "set protocols layer2-control bpdu-block interface <INTF>.0" }, caveat: "Watch for APs or switches accidentally wired into edge ports." },
+        { id: "stp-03", category: "stp", safety: "read-only", aliases: ["spanning tree", "stp root"], plain: "Shows STP bridge/root state.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show spanning-tree summary" }, arista_eos: { mode: "exec", command: "show spanning-tree summary" }, juniper_junos: { mode: "operational", command: "show spanning-tree bridge" }, caveat: "RPVST+ vs. MSTP/RSTP interop needs root/priority checks." },
+        { id: "dot1x-01", category: "802.1x", safety: "risk", aliases: ["ise", "nac", "dot1x"], plain: "Enables global 802.1X authentication.", verify: "Validate RADIUS CoA and MAB first.", cisco_ios_xe: { mode: "config", command: "dot1x system-auth-control" }, arista_eos: { mode: "config", command: "dot1x system-auth-control" }, juniper_junos: { mode: "config-set", command: "set protocols dot1x authenticator interface <INTF>.0" }, caveat: "Test EAP-TLS/ISE attributes before enforcing closed mode." },
+        { id: "dot1x-02", category: "802.1x", safety: "read-only", aliases: ["auth session", "mab status"], plain: "Checks client 802.1X / MAB session state.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show authentication sessions interface <INTF> details" }, arista_eos: { mode: "exec", command: "show dot1x hosts" }, juniper_junos: { mode: "operational", command: "show dot1x interface <INTF>.0" }, caveat: "Compare both supplicant and MAC auth states." },
+        { id: "dot1x-03", category: "802.1x", safety: "risk", aliases: ["reauth", "force reauth"], plain: "Forces port re-authentication against RADIUS/ISE.", verify: "Can briefly drop active sessions.", cisco_ios_xe: { mode: "exec", command: "dot1x re-authenticate interface <INTF>" }, arista_eos: { mode: "exec", command: "dot1x re-authenticate interface <INTF>" }, juniper_junos: { mode: "operational", command: "request dot1x authentication reauthenticate interface <INTF>.0" }, caveat: "Check IOS-XE release syntax vs. clear authentication sessions." },
+        { id: "optics-01", category: "optics", safety: "read-only", aliases: ["sfp", "transceiver", "qsfp"], plain: "Shows optic inventory and coding.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show interfaces <INTF> transceiver detail" }, arista_eos: { mode: "exec", command: "show interfaces <INTF> transceiver" }, juniper_junos: { mode: "operational", command: "show chassis hardware" }, caveat: "Confirm third-party coding/unsupported flags before swaps." },
+        { id: "optics-02", category: "optics", safety: "read-only", aliases: ["dom", "dbm", "rx power", "light levels"], plain: "Checks optical TX/RX power levels.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show interfaces <INTF> transceiver dom" }, arista_eos: { mode: "exec", command: "show interfaces <INTF> transceiver dom" }, juniper_junos: { mode: "operational", command: "show interfaces diagnostics optics <INTF>" }, caveat: "Compare RX dBm against spec and check FEC/BER." },
+        { id: "optics-03", category: "optics", safety: "read-only", aliases: ["link speed", "port up down"], plain: "Shows link state, speed, and duplex.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show interfaces status" }, arista_eos: { mode: "exec", command: "show interfaces status" }, juniper_junos: { mode: "operational", command: "show interfaces terse" }, caveat: "Confirm breakout/lane modes on high-speed ports." },
+        { id: "routing-01", category: "routing", safety: "read-only", aliases: ["vrf route", "ip route"], plain: "Shows routes in global or VRF table.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show ip route vrf <VRF>" }, arista_eos: { mode: "exec", command: "show ip route vrf <VRF>" }, juniper_junos: { mode: "operational", command: "show route table <VRF>.inet.0" }, caveat: "Junos uses <VRF>.inet.0; global unicast is inet.0." },
+        { id: "routing-02", category: "routing", safety: "config", aliases: ["static route", "next hop"], plain: "Adds a static route inside a VRF.", verify: "Confirm next-hop reachability.", cisco_ios_xe: { mode: "config", command: "ip route vrf <VRF> <PREFIX> <IP>" }, arista_eos: { mode: "config", command: "ip route vrf <VRF> <PREFIX> <IP>" }, juniper_junos: { mode: "config-set", command: "set routing-instances <VRF> routing-options static route <PREFIX> next-hop <IP>" }, caveat: "Check BFD/tracking equivalents if needed." },
+        { id: "routing-03", category: "routing", safety: "read-only", aliases: ["vrf ping"], plain: "Pings from inside a VRF.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "ping vrf <VRF> <IP>" }, arista_eos: { mode: "exec", command: "ping vrf <VRF> <IP>" }, juniper_junos: { mode: "operational", command: "ping <IP> routing-instance <VRF>" }, caveat: "Source interface may be needed for SVI/mgmt checks." },
+        { id: "routing-04", category: "routing", safety: "read-only", aliases: ["arp", "ip to mac"], plain: "Shows ARP / neighbor mappings.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show ip arp" }, arista_eos: { mode: "exec", command: "show arp" }, juniper_junos: { mode: "operational", command: "show arp no-resolve" }, caveat: "Use no-resolve in Junos during outages to avoid DNS stalls." },
+        { id: "routing-05", category: "routing", safety: "read-only", aliases: ["ospf"], plain: "Shows OSPF neighbor adjacencies.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show ip ospf neighbor" }, arista_eos: { mode: "exec", command: "show ip ospf neighbor" }, juniper_junos: { mode: "operational", command: "show ospf neighbor" }, caveat: "Verify MTU, network type, and timers on transit links." },
+        { id: "routing-06", category: "routing", safety: "read-only", aliases: ["bgp"], plain: "Shows BGP peer summary.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show ip bgp summary" }, arista_eos: { mode: "exec", command: "show ip bgp summary" }, juniper_junos: { mode: "operational", command: "show bgp summary" }, caveat: "Check address-family scoping (IPv4 unicast vs. EVPN)." },
+        { id: "l2-01", category: "vlans", safety: "read-only", aliases: ["mac table", "which port has mac"], plain: "Shows MAC addresses learned on an interface.", verify: "Read-only.", cisco_ios_xe: { mode: "exec", command: "show mac address-table interface <INTF>" }, arista_eos: { mode: "exec", command: "show mac address-table interface <INTF>" }, juniper_junos: { mode: "operational", command: "show ethernet-switching table interface <INTF>" }, caveat: "Normalize interface names before comparing across vendors." }
+      ]
+    };
+
+    const DEFAULTS = {
+      INTF: "<intf>",
+      VLAN: "<vlan>",
+      VLANS: "<vlans>",
+      NAME: "<name>",
+      PO_ID: "<po_id>",
+      VRF: "<vrf>",
+      IP: "<ip address>",
+      PREFIX: "<prefix>"
+    };
+
+    let ACTIVE_DATASET = structuredClone(DATASET);
+    let activeCat = "all", safeOnly = false;
+
+    function mergeFirmwarePack(base, pack) {
+      if (!pack || !Array.isArray(pack.commands)) return base;
+      const byId = new Map(base.commands.map(c => [c.id, structuredClone(c)]));
+      for (const item of pack.commands) {
+        if (!item || typeof item.id !== "string") continue;
+        const prev = byId.get(item.id) || {};
+        byId.set(item.id, {
+          ...prev,
+          ...item,
+          cisco_ios_xe: { ...(prev.cisco_ios_xe || {}), ...(item.cisco_ios_xe || {}) },
+          arista_eos: { ...(prev.arista_eos || {}), ...(item.arista_eos || {}) },
+          juniper_junos: { ...(prev.juniper_junos || {}), ...(item.juniper_junos || {}) }
+        });
+      }
+      return { ...base, packVersion: pack.version || base.packVersion, commands: [...byId.values()] };
+    }
+
+    function setPackStatus(text) { document.getElementById("packStatus").textContent = text; }
+
+    function rebuildCategories() {
+      const catsEl = document.getElementById("categories");
+      const cats = ["all", ...new Set(ACTIVE_DATASET.commands.map(c => c.category))];
+      if (!cats.includes(activeCat)) activeCat = "all";
+      catsEl.innerHTML = "";
+      cats.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (cat === activeCat ? " active" : "");
+        btn.textContent = cat.toUpperCase();
+        btn.onclick = () => { activeCat = cat; rebuildCategories(); render(); };
+        catsEl.appendChild(btn);
+      });
+    }
+
+    // Syntax-only mode: IP addresses and prefixes are intentionally NOT recognized or auto-extracted.
+    function extractTokens(raw) {
+      const detected = [];
+      const intf = raw.match(/\b((?:Gi|Te|Twe|Fo|Eth|Ethernet|ge-|xe-|et-|ae)\d+(?:\/\d+)*)\b/i);
+      if (intf) { document.getElementById("v_INTF").value = intf[1]; detected.push(`INTF=${intf[1]}`); }
+      const vrf = raw.match(/\bvrf\s+([A-Za-z0-9_-]+)/i);
+      if (vrf) { document.getElementById("v_VRF").value = vrf[1]; detected.push(`VRF=${vrf[1]}`); }
+      const vlan = raw.match(/\bvlan\s+(\d{1,4})\b/i);
+      if (vlan) { document.getElementById("v_VLAN").value = vlan[1]; detected.push(`VLAN=${vlan[1]}`); }
+
+      let norm = raw.toLowerCase();
+      if (intf) norm = norm.replace(intf[1].toLowerCase(), "<intf>");
+      if (vrf) norm = norm.replace(vrf[1].toLowerCase(), "<vrf>");
+      if (vlan) norm = norm.replace(vlan[1].toLowerCase(), "<vlan>");
+      return { norm, detected };
+    }
+
+    function esc(s) { return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); }
+    function applyVars(cmd, vars) { let out = cmd || ""; for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`<${k}>`, v); return out; }
+    function badge(safety) {
+      if (safety === "read-only") return `<span class="badge b-read">READ-ONLY</span>`;
+      if (safety === "risk") return `<span class="badge b-risk">HIGH-IMPACT</span>`;
+      return `<span class="badge b-cfg">CONFIG</span>`;
+    }
+
+    function render() {
+      const rawQ = document.getElementById("search").value.trim();
+      const { norm, detected } = extractTokens(rawQ);
+      const src = document.getElementById("sourceVendor").value;
+      const vars = Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, document.getElementById("v_" + k).value.trim() || DEFAULTS[k]]));
+
+      const list = ACTIVE_DATASET.commands.filter(item => {
+        if (activeCat !== "all" && item.category !== activeCat) return false;
+        if (safeOnly && item.safety !== "read-only") return false;
+        if (!norm) return true;
+        const cmds = src === "any" ? [item.cisco_ios_xe?.command, item.arista_eos?.command, item.juniper_junos?.command] : [item[src]?.command];
+        const hay = [item.id, item.category, item.intent, item.plain, item.caveat, ...(item.aliases || []), ...cmds].join(" ").toLowerCase();
+        return norm.split(/\s+/).filter(Boolean).every(t => hay.includes(t));
+      });
+
+      document.getElementById("count").textContent = `${list.length}/${ACTIVE_DATASET.commands.length} shown`;
+      document.getElementById("extracted").textContent = detected.length ? `Syntax tokens: ${detected.join(", ")}` : "IP detection disabled";
+
+      const vendors = [["cisco_ios_xe", "Cisco IOS-XE"], ["arista_eos", "Arista EOS"], ["juniper_junos", "Juniper Junos"]];
+      document.getElementById("results").innerHTML = list.map(item => `
+        <article class="card">
+          <div class="card-head">
+            <div class="intent">${esc(item.intent)}</div>
+            <div class="badges">${badge(item.safety)}<button type="button" class="detail-btn" data-toggle>More</button></div>
+          </div>
+          <div class="plain">${esc(item.plain)}</div>
+          <div class="grid">
+            ${vendors.map(([k, label]) => {
+              const block = item[k] || {};
+              const text = applyVars(block.command, vars);
+              return `<div class="box"><div class="box-top"><span class="vendor">${label}</span><span class="mode">${esc(block.mode || "")}</span></div><pre>${esc(text)}</pre><button type="button" class="copy" data-copy="${esc(text)}">Copy</button></div>`;
+            }).join("")}
+          </div>
+          ${item.safety === "risk" ? `<div class="caveat"><strong>Caveat:</strong> ${esc(item.caveat)}</div>` : `<div class="extra caveat"><strong>Caveat:</strong> ${esc(item.caveat)}</div>`}
+          <div class="extra">${esc(item.id)} · ${esc(item.category)} · Verify: ${esc(item.verify || "")}</div>
+        </article>
+      `).join("") || `<div class="card">No matches. Try Reset or switch source vendor.</div>`;
+
+      document.querySelectorAll("[data-toggle]").forEach(btn => {
+        btn.onclick = () => { const card = btn.closest(".card"); const open = card.classList.toggle("expanded"); btn.textContent = open ? "Less" : "More"; };
+      });
+      document.querySelectorAll(".copy").forEach(btn => {
+        btn.onclick = async () => {
+          try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; btn.classList.add("ok"); setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("ok"); }, 1200); } catch (_) { btn.textContent = "Select"; }
+        };
+      });
+    }
+
+    async function syncPack(force = false) {
+      const syncBtn = document.getElementById("syncBtn");
+      try {
+        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+        if (cached?.data && Array.isArray(cached.data.commands)) {
+          ACTIVE_DATASET = mergeFirmwarePack(DATASET, cached.data);
+          rebuildCategories();
+          setPackStatus(`Pack: ${cached.version || "cached"} (cached)`);
+          render();
+        }
+        if (!navigator.onLine && !force) return;
+        syncBtn.textContent = "Syncing...";
+        const res = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("manifest fetch failed");
+        const manifest = await res.json();
+        if (!manifest?.pack_url || !manifest?.version) throw new Error("invalid manifest");
+        if (cached?.version === manifest.version && !force) { setPackStatus(`Pack: ${manifest.version} (up to date)`); return; }
+        const packRes = await fetch(`${manifest.pack_url}?t=${Date.now()}`, { cache: "no-store" });
+        if (!packRes.ok) throw new Error("pack fetch failed");
+        const data = await packRes.json();
+        if (!Array.isArray(data.commands)) throw new Error("invalid pack");
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ version: manifest.version, data }));
+        ACTIVE_DATASET = mergeFirmwarePack(DATASET, data);
+        rebuildCategories();
+        setPackStatus(`Pack: ${manifest.version} (synced)`);
+        render();
+      } catch (_) {
+        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+        if (!cached?.data) setPackStatus("Pack: bundled v2 (syntax-only)");
+      } finally { syncBtn.textContent = "Sync"; }
+    }
+
+    document.getElementById("syncBtn").addEventListener("click", () => syncPack(true));
+    document.getElementById("revertBtn").addEventListener("click", () => {
+      localStorage.removeItem(CACHE_KEY);
+      ACTIVE_DATASET = structuredClone(DATASET);
+      rebuildCategories();
+      setPackStatus("Pack: bundled v2 (reverted)");
+      render();
+    });
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("sourceVendor").addEventListener("change", render);
+    document.getElementById("safeBtn").addEventListener("click", e => { safeOnly = !safeOnly; e.target.classList.toggle("active", safeOnly); render(); });
+    document.getElementById("varsBtn").addEventListener("click", e => { const open = document.getElementById("varsPanel").classList.toggle("open"); e.target.classList.toggle("active", open); });
+    Object.keys(DEFAULTS).forEach(k => document.getElementById("v_" + k).addEventListener("input", render));
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("search").value = ""; safeOnly = false; document.getElementById("safeBtn").classList.remove("active");
+      for (const [k, v] of Object.entries(DEFAULTS)) document.getElementById("v_" + k).value = v;
+      render();
+    });
+
+    rebuildCategories();
+    render();
+    syncPack(false);
+  </script>
+</body>
+</html>

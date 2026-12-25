@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "version": "2026.4-v4",
+  "published_at": "2026-12-25",
+  "pack_url": "./packs/2026.4-delta.json",
+  "trains": {
+    "cisco_ios_xe": "26.2.x EMR",
+    "arista_eos": "4.32+ (4.30/4.31 EOS)",
+    "juniper_junos": "26.2 / 24.4R2-S5+"
+  },
+  "notes": "Syntax-only pack with <ip address> and <prefix> placeholders, placeholder legend, and IP auto-detection disabled."
+}
